@@ -10,7 +10,7 @@ module parser_core (
     output logic tready,
     output logic full_ready,
     output logic trade_trigger,
-    output itch_add_order parsed_data
+    output itch_add_order_t parsed_data
 );
 
 assign tready = 1'b1;
@@ -22,23 +22,23 @@ my_state current_state, next_state;
 
 always_ff@(posedge clk) begin
     if(~reset_n) begin
-    current_state <= IDLE;
-    counter <= 3'b0;
-    shifter <= 320'd0;
+        current_state <= IDLE;
+        counter <= 3'b0;
+        shifter <= 320'd0;
     end
     else begin
          current_state <= next_state;
 
          case(current_state)
             IDLE: begin
-                if((tdata[7:0] == 8'h41) & tvalid) begin
+                if((tdata[63:56] == 8'h41) & tvalid) begin
                     counter <= 3'b1;
-                    shifter[63:0] <= tdata;
+                    shifter <= {256'd0, tdata};
                 end 
                 else counter <= 3'd0;
             end
             READ: if(tvalid & counter <= 4) begin
-                shifter <= {tdata, shifter[319:64]};
+                shifter <= {shifter[255:0], tdata};
                 counter <= counter + 1'b1;
             end
             DONE: counter <= 3'd0;
@@ -49,7 +49,7 @@ end
 always_comb begin
     next_state = current_state;
     case(current_state)
-        IDLE: if((tdata[7:0] == 8'h41) & tvalid) next_state = READ;
+        IDLE: if((tdata[63:56] == 8'h41) & tvalid) next_state = READ;
         READ: if(tvalid & counter == 3'd4) next_state = DONE;
         DONE: next_state = IDLE;
         default: next_state = IDLE;
@@ -58,11 +58,8 @@ end
 
 assign full_ready = (current_state == DONE);
 
-assign parsed_data = itch_add_order'(shifter[287:0]);
+assign parsed_data = itch_add_order_t'(shifter[319:32]);
 
 assign trade_trigger = full_ready & (parsed_data.stock_ticker == 64'h4141504C20202020) &(parsed_data.price < 32'd1500000);
 
-
-
 endmodule
-
