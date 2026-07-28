@@ -1,5 +1,6 @@
 `timescale 1ns / 1ps
 `include "itch_types.sv"
+
 module parser_core (
     input logic clk,
     input logic reset_n,
@@ -16,6 +17,7 @@ module parser_core (
 assign tready = 1'b1;
 logic [319:0] shifter;
 logic [2:0] counter;
+logic [15:0] stock_id;
 
 typedef enum {IDLE, READ, DONE} my_state;
 my_state current_state, next_state;
@@ -34,6 +36,7 @@ always_ff@(posedge clk) begin
                 if((tdata[63:56] == 8'h41) & tvalid) begin
                     counter <= 3'b1;
                     shifter <= {256'd0, tdata};
+                    stock_id <= tdata[55:40];
                 end 
                 else counter <= 3'd0;
             end
@@ -60,6 +63,16 @@ assign full_ready = (current_state == DONE);
 
 assign parsed_data = itch_add_order_t'(shifter[319:32]);
 
-assign trade_trigger = full_ready & (parsed_data.stock_ticker == 64'h4141504C20202020) &(parsed_data.price < 32'd1500000);
+logic [31:0] target_price;
+
+assign trade_trigger = full_ready & (parsed_data.price <= target_price);
+
+bram bram_block (
+    .clk(clk),
+    .wena(1'b0),            
+    .address(stock_id),      
+    .din(32'd0),      
+    .dout(target_price) 
+);
 
 endmodule
