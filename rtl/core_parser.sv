@@ -7,11 +7,15 @@ module parser_core (
 
     input logic [63:0] tdata,
     input logic tvalid,
+    input logic out_tready,
     
     output logic tready,
     output logic full_ready,
     output logic trade_trigger,
-    output itch_add_order_t parsed_data
+    output itch_add_order_t parsed_data,
+    output logic [63:0] out_tdata,
+    output logic out_tvalid
+
 );
 
 assign tready = 1'b1;
@@ -74,5 +78,9 @@ bram bram_block (
     .din(32'd0),      
     .dout(target_price) 
 );
+
+assign out_tdata = {16'd0, stock_id, parsed_data.price};
+
+assign out_tvalid = trade_trigger;
 
 endmodule
