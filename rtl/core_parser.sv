@@ -5,26 +5,33 @@ module parser_core (
     input logic clk,
     input logic reset_n,
 
-    input logic [63:0] tdata,
-    input logic tvalid,
-    input logic out_tready,
+    input logic [63:0] s_axis_tdata,
+    input logic s_axis_tvalid,
+    output logic s_axis_tready,
     
-    output logic tready,
     output logic full_ready,
     output logic trade_trigger,
     output itch_add_order_t parsed_data,
-    output logic [63:0] out_tdata,
-    output logic out_tvalid
+    
+    output logic [63:0] m_axis_tdata,
+    output logic m_axis_tvalid,
+    input logic m_axis_tready,
 
+    input logic bram_portb_clk,
+    input logic bram_portb_en,
+    input logic bram_portb_we,
+    input logic [15:0] bram_portb_addr,
+    input logic [31:0] bram_portb_din,
+    output logic [31:0] bram_portb_dout
 );
-
-assign tready = 1'b1;
-logic [319:0] shifter;
-logic [2:0] counter;
-logic [15:0] stock_id;
 
 typedef enum {IDLE, READ, DONE} my_state;
 my_state current_state, next_state;
+
+assign s_axis_tready = (current_state != DONE);
+logic [319:0] shifter;
+logic [2:0] counter;
+logic [15:0] stock_id;
 
 always_ff@(posedge clk) begin
     if(~reset_n) begin
@@ -37,15 +44,15 @@ always_ff@(posedge clk) begin
 
          case(current_state)
             IDLE: begin
-                if((tdata[63:56] == 8'h41) & tvalid) begin
+                if((s_axis_tdata[63:56] == 8'h41) & s_axis_tvalid) begin
                     counter <= 3'b1;
-                    shifter <= {256'd0, tdata};
-                    stock_id <= tdata[55:40];
+                    shifter <= {256'd0, s_axis_tdata};
+                    stock_id <= s_axis_tdata[55:40];
                 end 
                 else counter <= 3'd0;
             end
-            READ: if(tvalid & counter <= 4) begin
-                shifter <= {shifter[255:0], tdata};
+            READ: if(s_axis_tvalid & counter <= 4) begin
+                shifter <= {shifter[255:0], s_axis_tdata};
                 counter <= counter + 1'b1;
             end
             DONE: counter <= 3'd0;
@@ -56,8 +63,8 @@ end
 always_comb begin
     next_state = current_state;
     case(current_state)
-        IDLE: if((tdata[63:56] == 8'h41) & tvalid) next_state = READ;
-        READ: if(tvalid & counter == 3'd4) next_state = DONE;
+        IDLE: if((s_axis_tdata[63:56] == 8'h41) & s_axis_tvalid) next_state = READ;
+        READ: if(s_axis_tvalid & counter == 3'd4) next_state = DONE;
         DONE: next_state = IDLE;
         default: next_state = IDLE;
     endcase
@@ -72,15 +79,23 @@ logic [31:0] target_price;
 assign trade_trigger = full_ready & (parsed_data.price <= target_price);
 
 bram bram_block (
-    .clk(clk),
-    .wena(1'b0),            
-    .address(stock_id),      
-    .din(32'd0),      
-    .dout(target_price) 
+    .clk_a(clk),
+    .wena_a(1'b0),            
+    .addr_a(stock_id),      
+    .din_a(32'd0),      
+    .dout_a(target_price),
+    
+    .bram_portb_clk(bram_portb_clk),
+    .bram_portb_en(bram_portb_en),
+    .bram_portb_we(bram_portb_we),
+    .bram_portb_addr(bram_portb_addr),
+    .bram_portb_din(bram_portb_din),
+    .bram_portb_dout(bram_portb_dout)
 );
 
-assign out_tdata = {16'd0, stock_id, parsed_data.price};
+assign m_axis_tdata = {16'd0, stock_id, parsed_data.price};
 
-assign out_tvalid = trade_trigger;
+// Send data only when a trade triggers and the DMA is ready to receive
+assign m_axis_tvalid = trade_trigger;
 
 endmodule

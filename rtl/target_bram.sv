@@ -1,3 +1,5 @@
+`timescale 1ns / 1ps
+
 module bram (
     input logic clk_a,
     input logic wena_a,
