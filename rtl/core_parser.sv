@@ -38,6 +38,7 @@ always_ff@(posedge clk) begin
         current_state <= IDLE;
         counter <= 3'b0;
         shifter <= 320'd0;
+        stock_id <= 16'b0;
     end
     else begin
          current_state <= next_state;
