@@ -16,6 +16,7 @@ module parser_core (
     output logic [63:0] m_axis_tdata,
     output logic m_axis_tvalid,
     input logic m_axis_tready,
+    output logic m_axis_tlast,
 
     input logic bram_portb_clk,
     input logic bram_portb_en,
@@ -56,7 +57,7 @@ always_ff@(posedge clk) begin
                 shifter <= {shifter[255:0], s_axis_tdata};
                 counter <= counter + 1'b1;
             end
-            DONE: counter <= 3'd0;
+            DONE: if(m_axis_tready || !trade_trigger) counter <= 3'd0;
          endcase
     end
 end
@@ -66,7 +67,7 @@ always_comb begin
     case(current_state)
         IDLE: if((s_axis_tdata[63:56] == 8'h41) & s_axis_tvalid) next_state = READ;
         READ: if(s_axis_tvalid & counter == 3'd4) next_state = DONE;
-        DONE: next_state = IDLE;
+        DONE: if(m_axis_tready || !trade_trigger) next_state = IDLE;
         default: next_state = IDLE;
     endcase
 end
@@ -77,7 +78,7 @@ assign parsed_data = itch_add_order_t'(shifter[319:32]);
 
 logic [31:0] target_price;
 
-assign trade_trigger = full_ready & (parsed_data.price <= target_price);
+assign trade_trigger = full_ready && (parsed_data.price <= target_price) && (parsed_data.buy_sell_ind == 8'h53);
 
 bram bram_block (
     .clk_a(clk),
@@ -98,5 +99,6 @@ assign m_axis_tdata = {16'd0, stock_id, parsed_data.price};
 
 // Send data only when a trade triggers and the DMA is ready to receive
 assign m_axis_tvalid = trade_trigger;
+assign m_axis_tlast = trade_trigger;
 
 endmodule
