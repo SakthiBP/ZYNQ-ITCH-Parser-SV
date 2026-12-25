@@ -1,4 +1,3 @@
-import struct
 import math
 import random
 
@@ -32,3 +31,21 @@ def expected_trigger(side, price, target_price):
         return 1
     else:
         return 0
+    
+target_price = 1500000
+
+cases = [
+    (1, "S", 1400000),
+    (1, "S", 1500000),
+    (1, "S", 1600000),
+    (1, "B", 1400000)
+]
+
+for _ in range (30):
+    cases.append((1, random.choice(["B", "S"]), random.randint(1000000, 2000000)))
+
+with open("tb/input_vectors.hex", "w") as f_in, open("tb/expected_vectors.hex", "w") as f_exp:
+    for stock_id, side, price in cases:
+        for beat in (create_add_order(stock_id, side, price)):
+            f_in.write(beat + "\n")
+        f_exp.write(f"{expected_trigger(side, price, target_price)}\n")
