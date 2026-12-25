@@ -41,7 +41,7 @@ cases = [
     (1, "B", 1400000)
 ]
 
-for _ in range (30):
+for _ in range (46):
     cases.append((1, random.choice(["B", "S"]), random.randint(1000000, 2000000)))
 
 with open("tb/input_vectors.hex", "w") as f_in, open("tb/expected_vectors.hex", "w") as f_exp:
