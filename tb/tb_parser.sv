@@ -81,13 +81,13 @@ module tb_parser;
         // Step 1: Simulate ARM CPU writing target price into BRAM Port B
         // Target price = $150.00 (1500000 = 0x0016E360) for Stock Locate 1
         @(posedge bram_portb_clk);
-        bram_portb_en = 1;
-        bram_portb_we = 1;
-        bram_portb_addr = 16'd1;
-        bram_portb_din = 32'h0016_E360; 
+        bram_portb_en <= 1;
+        bram_portb_we <= 1;
+        bram_portb_addr <= 16'd1;
+        bram_portb_din <= 32'h0016_E360; 
         @(posedge bram_portb_clk);
-        bram_portb_en = 0;
-        bram_portb_we = 0;
+        bram_portb_en <= 0;
+        bram_portb_we <= 0;
         $display("Initialized BRAM = Target Price $150.00 (1500000)");
 
         #20;
@@ -95,8 +95,8 @@ module tb_parser;
         for (int i = 0; i < NUM_CASES; i++) begin
             for(int j = 0; j < 5; j++) begin
                 @(posedge clk);
-                tvalid = 1;
-                tdata = in_mem[i*5 + j];
+                tvalid <= 1;
+                tdata <= in_mem[i*5 + j];
             end
             wait(full_ready == 1'b1); #1;
             if({trade_trigger, m_axis_tvalid, m_axis_tlast} === {3{exp_mem[i]}}) begin
@@ -119,8 +119,8 @@ module tb_parser;
         m_axis_tready = 1'b0;
         for (int i = 0; i < 5; i++) begin
              @(posedge clk);
-            tvalid = 1'b1;
-            tdata = in_mem[i];
+            tvalid <= 1'b1;
+            tdata <= in_mem[i];
         end
         wait(full_ready == 1'b1);
         #1;
@@ -148,11 +148,11 @@ module tb_parser;
 
         for (int i = 0; i < 5; i++) begin
             @(posedge clk);
-                tvalid = 1;
-                tdata = in_mem[i];
+                tvalid <= 1;
+                tdata <= in_mem[i];
                 if (i == 2) begin
                     @(posedge clk);
-                    tvalid = 0;
+                    tvalid <= 0;
                     repeat (2) @(posedge clk);
             end
         end
