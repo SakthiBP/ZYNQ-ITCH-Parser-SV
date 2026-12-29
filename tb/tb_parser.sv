@@ -148,12 +148,12 @@ module tb_parser;
 
         for (int i = 0; i < 5; i++) begin
             @(posedge clk);
-            if(i != 3) begin
                 tvalid = 1;
                 tdata = in_mem[i];
                 if (i == 2) begin
+                    @(posedge clk);
+                    tvalid = 0;
                     repeat (2) @(posedge clk);
-                end
             end
         end
         wait(full_ready == 1'b1);
